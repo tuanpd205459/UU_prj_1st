@@ -8,17 +8,13 @@ set(groot, 'defaultAxesFontName', 'Times New Roman', ...
            'defaultLegendInterpreter', 'latex');
 
 lambda = 633e-9;
-z1 = 1e-6;
-z2 = 2e-6;
+z1 = 1000e-6;
+z2 = 2000e-6;
 dz = z2 - z1;
 
-dx = 100e-9;           % Pixel size (m)
+dx = 2000e-9;           % Pixel size (m)
 dy = dx;
-
-FOV_target = 220e-6;   % Desired FOV (m) = 1024 um
-
-% Automatically calculate grid size
-N = round(FOV_target / dx);
+N = 1024;
 
 % Actual FOV after rounding
 FOV_x = N * dx;
@@ -33,9 +29,9 @@ fprintf('FOV        : %.3f x %.3f um^2\n', ...
         FOV_x*1e6, FOV_y*1e6);
 
 %% 2. GENERATE OBJECT (3-Bar Target)
-bar_width = 1000e-9;
-gap = 1000e-9;
-bar_length = 10e-6;
+bar_width = 100e-6;
+gap = 100e-6;
+bar_length = 100e-6;
 
 object = zeros(N, N);
 bar_px = round(bar_width / dx);
