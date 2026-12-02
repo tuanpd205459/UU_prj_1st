@@ -4,6 +4,9 @@ tic
 %% 0. PATH
 addpath('D:\tuan\UU_prj_1st\data_experiment\data_20261128');
 addpath('D:\tuan\DarkFocus-main\DarkFocus-main');
+addpath('C:\Users\admin\Máy tính\Lab Hayasaki\in-line holography liquid immersion\codeMatlab\akansha\UU_prj_1st\data_experiment\data_20261202');
+addpath('C:\Users\admin\Máy tính\Lab Hayasaki\in-line holography liquid immersion\codeMatlab\DarkFocus-main\DarkFocus-main');
+
 %% 1. SETTINGS & PARAMETERS
 set(groot, 'defaultAxesFontName', 'Times New Roman', ...
            'defaultTextFontName', 'Times New Roman', ...
@@ -11,7 +14,7 @@ set(groot, 'defaultAxesFontName', 'Times New Roman', ...
            'defaultTextInterpreter', 'latex', ...
            'defaultLegendInterpreter', 'latex');
 
-lambda0  = 635e-9;       % Wavelength in vacuum/air (m)
+lambda0  = 639e-9;       % Wavelength in vacuum/air (m)
 n_medium = 1.0;          % Refractive index of medium (1.0 = air, ~1.333 = water, etc.)
 lambda   = lambda0 / n_medium;
 
@@ -27,26 +30,25 @@ lambda   = lambda0 / n_medium;
 % I_bg   = imread('bg_4.5mm_Image__2026-11-28__18-06-28.bmp');
 %%
 ima_list = {
-    'sample_4.5mm_Image__2026-11-28__18-08-00.bmp';   %  1:  4.5 mm
-    'sample_5mm_Image__2026-11-28__18-09-35.bmp';     %  2:  5.0 mm
-    'sample_5.5mm_Image__2026-11-28__18-10-00.bmp';   %  3:  5.5 mm
-    'sample_6mm_Image__2026-11-28__18-10-29.bmp';     %  4:  6.0 mm
-    'sample_6.5mm_Image__2026-11-28__18-10-54.bmp';   %  5:  6.5 mm
-    'sample_7mm_Image__2026-11-28__18-11-17.bmp';     %  6:  7.0 mm
-    'sample_7.5mm_Image__2026-11-28__18-11-39.bmp';   %  7:  7.5 mm
-    'sample_8mm_Image__2026-11-28__18-12-08.bmp';     %  8:  8.0 mm
-    'sample_8.5mm_Image__2026-11-28__18-12-28.bmp';   %  9:  8.5 mm
-    'sample_9mm_Image__2026-11-28__18-12-48.bmp';     % 10:  9.0 mm
-    'sample_9.5mm_Image__2026-11-28__18-13-14.bmp';   % 11:  9.5 mm
-    'sample_10mm_Image__2026-11-28__18-13-36.bmp';    % 12: 10.0 mm
-    'sample_10.5mm_Image__2026-11-28__18-14-06.bmp';  % 13: 10.5 mm
-    'sample_11mm_Image__2026-11-28__18-14-32.bmp';    % 14: 11.0 mm
-    'sample_11.5mm_Image__2026-11-28__18-15-01.bmp';  % 15: 11.5 mm
-    'sample_12mm_Image__2026-11-28__18-15-28.bmp';    % 16: 12.0 mm
-    'sample_12.5mm_Image__2026-11-28__18-15-48.bmp';  % 17: 12.5 mm
-    'sample_13mm_Image__2026-11-28__18-16-15.bmp';    % 18: 13.0 mm
+    'sample_3.5mm.bmp';
+    'sample_4mm.bmp';
+    'sample_4.5mm.bmp';   %  1:  4.5 mm
+    'sample_5mm.bmp';     %  2:  5.0 mm
+    'sample_5.5mm.bmp';   %  3:  5.5 mm
+    'sample_6mm.bmp';     %  4:  6.0 mm
+    'sample_6.5mm.bmp';   %  5:  6.5 mm
+    'sample_7mm.bmp';     %  6:  7.0 mm
+    'sample_7.5mm.bmp';   %  7:  7.5 mm
+    'sample_8mm.bmp';     %  8:  8.0 mm
+    'sample_8.5mm.bmp';   %  9:  8.5 mm
+    'sample_9mm.bmp';     % 10:  9.0 mm
+    'sample_9.5mm.bmp';   % 11:  9.5 mm
+    'sample_10mm.bmp';    % 12: 10.0 mm
+    'sample_10.5mm.bmp';  % 13: 10.5 mm
+    'sample_11mm.bmp';    % 14: 11.0 mm
+    'sample_11.5mm.bmp'  % 15: 11.5 mm
 };
-z_list = (4.5 : 0.5 : 13) * 1e-3;   % Tương ứng 1..18 (đơn vị: m)
+z_list = (3.5 : 0.5 : 11.5) * 1e-3;   % Tương ứng 1..18 (đơn vị: m)
 bg_file = 'bg_4.5mm_Image__2026-11-28__18-06-28.bmp';
 
 idx1 = 7;   % Ví dụ: 3 -> 5.5 mm
