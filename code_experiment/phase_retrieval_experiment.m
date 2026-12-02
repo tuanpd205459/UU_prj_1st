@@ -6,6 +6,7 @@ addpath('D:\tuan\UU_prj_1st\data_experiment\data_20261128');
 addpath('D:\tuan\DarkFocus-main\DarkFocus-main');
 addpath('C:\Users\admin\Máy tính\Lab Hayasaki\in-line holography liquid immersion\codeMatlab\akansha\UU_prj_1st\data_experiment\data_20261202');
 addpath('C:\Users\admin\Máy tính\Lab Hayasaki\in-line holography liquid immersion\codeMatlab\DarkFocus-main\DarkFocus-main');
+addpath('D:\tuan\UU_prj_1st\data_experiment\data_20261202');
 
 %% 1. SETTINGS & PARAMETERS
 set(groot, 'defaultAxesFontName', 'Times New Roman', ...
@@ -18,52 +19,30 @@ lambda0  = 639e-9;       % Wavelength in vacuum/air (m)
 n_medium = 1.0;          % Refractive index of medium (1.0 = air, ~1.333 = water, etc.)
 lambda   = lambda0 / n_medium;
 
-% z1 = 0.006;              % unit: m
-% z2 = 0.0075;              % unit: m
-% dz = z2 - z1;     
-% dx = 2e-6;               % Effective pixel size at hologram/sample plane (m)
-% dy = dx;
-% 
-% %% 2. READ & PREPROCESS EXPERIMENTAL HOLOGRAMS
-% I_obj1 = imread('sample_5.5mm_Image__2026-11-28__18-10-00.bmp');
-% I_obj2 = imread('sample_7.5mm_Image__2026-11-28__18-11-39.bmp');
-% I_bg   = imread('bg_4.5mm_Image__2026-11-28__18-06-28.bmp');
-%%
 ima_list = {
-    'sample_3.5mm.bmp';
-    'sample_4mm.bmp';
-    'sample_4.5mm.bmp';   %  1:  4.5 mm
-    'sample_5mm.bmp';     %  2:  5.0 mm
-    'sample_5.5mm.bmp';   %  3:  5.5 mm
-    'sample_6mm.bmp';     %  4:  6.0 mm
-    'sample_6.5mm.bmp';   %  5:  6.5 mm
-    'sample_7mm.bmp';     %  6:  7.0 mm
-    'sample_7.5mm.bmp';   %  7:  7.5 mm
-    'sample_8mm.bmp';     %  8:  8.0 mm
-    'sample_8.5mm.bmp';   %  9:  8.5 mm
-    'sample_9mm.bmp';     % 10:  9.0 mm
-    'sample_9.5mm.bmp';   % 11:  9.5 mm
-    'sample_10mm.bmp';    % 12: 10.0 mm
-    'sample_10.5mm.bmp';  % 13: 10.5 mm
-    'sample_11mm.bmp';    % 14: 11.0 mm
-    'sample_11.5mm.bmp'  % 15: 11.5 mm
+    'sample_3.5mm.bmp';   %  1:  3.5 mm
+    'sample_4mm.bmp';     %  2:  4.0 mm
+    'sample_4.5mm.bmp';   %  3:  4.5 mm
+    'sample_5mm.bmp';     %  4:  5.0 mm
+    'sample_5.5mm.bmp';   %  5:  5.5 mm
+    'sample_6mm.bmp';     %  6:  6.0 mm
+    'sample_6.5mm.bmp';   %  7:  6.5 mm
+    'sample_7mm.bmp';     %  8:  7.0 mm
+    'sample_7.5mm.bmp';   %  9:  7.5 mm
+    'sample_8mm.bmp';     % 10:  8.0 mm
+    'sample_8.5mm.bmp';   % 11:  8.5 mm
+    'sample_9mm.bmp';     % 12:  9.0 mm
+    'sample_9.5mm.bmp';   % 13:  9.5 mm
+    'sample_10mm.bmp';    % 14: 10.0 mm
+    'sample_10.5mm.bmp';  % 15: 10.5 mm
+    'sample_11mm.bmp';    % 16: 11.0 mm
+    'sample_11.5mm.bmp'   % 17: 11.5 mm
 };
-z_list = (3.5 : 0.5 : 11.5) * 1e-3;   % Tương ứng 1..18 (đơn vị: m)
+z_list  = (3.5 : 0.5 : 11.5) * 1e-3;   % Tương ứng 1..17 (đơn vị: m)
 bg_file = 'bg_4.5mm_Image__2026-11-28__18-06-28.bmp';
 
-idx1 = 7;   % Ví dụ: 3 -> 5.5 mm
-idx2 = 12;   % Ví dụ: 7 -> 7.5 mm
-
-%% 1. SETTINGS & PARAMETERS
-set(groot, 'defaultAxesFontName', 'Times New Roman', ...
-           'defaultTextFontName', 'Times New Roman', ...
-           'defaultAxesTickLabelInterpreter', 'latex', ...
-           'defaultTextInterpreter', 'latex', ...
-           'defaultLegendInterpreter', 'latex');
-
-lambda0  = 635e-9;       % Wavelength in vacuum/air (m)
-n_medium = 1.0;          % Refractive index of medium
-lambda   = lambda0 / n_medium;
+idx1 = 4;   % 4 -> sample_5mm.bmp (5.0 mm)
+idx2 = 8;   % 8 -> sample_7mm.bmp (7.0 mm)
 
 z1 = z_list(idx1);       % unit: m
 z2 = z_list(idx2);       % unit: m
@@ -71,7 +50,7 @@ dz = z2 - z1;
 dx = 2e-6;               % Effective pixel size at hologram/sample plane (m)
 dy = dx;
 
-% 2. READ & PREPROCESS EXPERIMENTAL HOLOGRAMS
+%% 2. READ & PREPROCESS EXPERIMENTAL HOLOGRAMS
 fprintf('Plane 1 [%d]: %.1f mm -> %s\n', idx1, z1*1e3, ima_list{idx1});
 fprintf('Plane 2 [%d]: %.1f mm -> %s\n', idx2, z2*1e3, ima_list{idx2});
 
@@ -79,19 +58,16 @@ I_obj1 = imread(ima_list{idx1});
 I_obj2 = imread(ima_list{idx2});
 I_bg   = imread(bg_file);
 
-%%
+% Center-crop về tối đa 1024 x 1024
 [Ny, Nx] = size(I_obj1);
 roi_size = min([1024, Ny, Nx]);
-r_start = floor((Ny - roi_size)/2) + 1;
-c_start = floor((Nx - roi_size)/2) + 1;
-I_obj1 = I_obj1(r_start : r_start + roi_size - 1, ...
-                     c_start : c_start + roi_size - 1);
-I_obj2 = I_obj2(r_start : r_start + roi_size - 1, ...
-                     c_start : c_start + roi_size - 1);
-I_bg = I_bg(r_start : r_start + roi_size - 1, ...
-                     c_start : c_start + roi_size - 1);
+r_start  = floor((Ny - roi_size)/2) + 1;
+c_start  = floor((Nx - roi_size)/2) + 1;
 
-%%
+I_obj1 = I_obj1(r_start : r_start + roi_size - 1, c_start : c_start + roi_size - 1);
+I_obj2 = I_obj2(r_start : r_start + roi_size - 1, c_start : c_start + roi_size - 1);
+I_bg   = I_bg(r_start : r_start + roi_size - 1,   c_start : c_start + roi_size - 1);
+
 % Convert RGB to grayscale
 if size(I_obj1, 3) == 3, I_obj1 = rgb2gray(I_obj1); end
 if size(I_obj2, 3) == 3, I_obj2 = rgb2gray(I_obj2); end
@@ -101,7 +77,7 @@ I_obj1 = double(I_obj1);
 I_obj2 = double(I_obj2);
 I_bg   = double(I_bg);
 
-%% IMAGE DIMENSIONS (NO CROPPING)
+%% IMAGE DIMENSIONS (AFTER ROI CROP)
 assert(isequal(size(I_obj1), size(I_obj2)), ...
     'Two holograms must have the same dimensions.');
 assert(isequal(size(I_obj1), size(I_bg)), ...
@@ -142,7 +118,7 @@ amp1_measured = sqrt(hologram1);
 amp2_measured = sqrt(hologram2);
 
 %% 3. PHASE RETRIEVAL (Plane-to-Plane)
-Iterations = 100;
+Iterations    = 100;
 prop_dz       = Propagator(Ny, Nx, lambda, area_y, area_x, dz);
 prop_minus_dz = Propagator(Ny, Nx, lambda, area_y, area_x, -dz);
 prop_minus_z1 = Propagator(Ny, Nx, lambda, area_y, area_x, -z1);
@@ -180,9 +156,8 @@ for iter = 1:Iterations
     end
 end
 
-%% 3b. MULTI-PLANE PROPAGATION (Z-SCAN: z1 - dz -> z1 + dz)
-
-d_scan = 0.001;                          % unit: m
+%% 3b. MULTI-PLANE PROPAGATION (Z-SCAN: z1 - d_scan -> z1 + d_scan)
+d_scan = 0.003;                          % unit: m (1 mm)
 step_z = 0.0001;                         % Bước quét gốc (0.1 mm)
 z_scan = (z1 - d_scan) : step_z : (z1 + d_scan);
 
@@ -215,17 +190,17 @@ for k = idx_show
     imagesc(ax2, x_um, y_um, angle(u_z));
     axis(ax2, 'image', 'off'); colormap(ax2, gray);
     title(ax2, sprintf('$z = %.2f$ mm', z_curr * 1e3));
-end%%
+end
+
+%%
 fprintf('Hoàn thành phục hồi!\n');
 toc
-%% 3c. ĐÁNH GIÁ FOCUS POINT / FOCUS DISTANCE BẰNG DARKFOCUS
-% Đảm bảo đã addpath tới thư mục chứa DarkFocus và DarkFocusGUI_single
-% addpath('duong_dan_toi_thu_muc_DarkFocus');
 
-opts.dist      = z1 * 1e3;                   % Khoảng cách tâm cần quét (mm) -> 9 mm
-opts.distRange = [-d_scan, d_scan] * 1e6;    % Dải quét quanh z1 (um) -> [-400, 400] um
+%% 3c. ĐÁNH GIÁ FOCUS POINT / FOCUS DISTANCE BẰNG DARKFOCUS
+opts.dist      = z1 * 1e3;                   % Khoảng cách tâm cần quét (mm)
+opts.distRange = [-d_scan, d_scan] * 1e6;    % Dải quét quanh z1 (um) -> [-1000, 1000] um
 opts.distStep  = 10;                         % Bước quét (um) - nên để 5~10 um để bắt đỉnh nét chính xác
-opts.lambda    = lambda * 1e6;               % Bước sóng trong môi trường (um) -> 0.635 um
+opts.lambda    = lambda * 1e6;               % Bước sóng trong môi trường (um) -> 0.639 um
 opts.pixSize   = dx * 1e6;                   % Kích thước pixel hiệu dụng (um) -> 2 um
 opts.mag       = 1;                          % Đặt = 1 vì dx đã quy đổi về mặt phẳng mẫu/hologram
 
@@ -233,15 +208,9 @@ adv = [];
 adv.ROI          = 0;
 adv.showProgress = 1;
 adv.otherMethods = 0;
-roi_size = min([1024, Ny, Nx]);
-r_start = floor((Ny - roi_size)/2) + 1;
-c_start = floor((Nx - roi_size)/2) + 1;
-holo_roi = hologram1(r_start : r_start + roi_size - 1, ...
-                     c_start : c_start + roi_size - 1);
 
-[z_focus, fC, DarkVolume] = DarkFocus(holo_roi, opts, adv);
-% Chạy DarkFocus trên hologram1 (ảnh cường độ đã chuẩn hóa)
-% [z_focus, fC, DarkVolume] = DarkFocus(hologram1, opts, adv);
+% hologram1 đã được ROI crop <= 1024x1024 ở mục 2
+[z_focus, fC, DarkVolume] = DarkFocus(hologram1, opts, adv);
 fprintf('Khoảng cách focus tối ưu (DarkFocus): %.4f mm (lệch %.1f um so với z1 = %.2f mm)\n', ...
     z_focus, (z_focus - opts.dist)*1e3, opts.dist);
 
@@ -251,7 +220,7 @@ DarkFocusGUI_single(fC, opts, DarkVolume);
 % Tái tạo lại bằng trường phức u1 (đã khử twin-image từ mục 3) tại đúng z_focus
 z_focus_m  = z_focus * 1e-3; % Đổi về mét
 prop_focus = Propagator(Ny, Nx, lambda, area_y, area_x, -z_focus_m);
-u_obj_rec  = IFT2Dc(FT2Dc(u1) .* prop_focus); % Cập nhật luôn u_obj_rec để mục 4 cắt cross-section tại điểm nét nhất
+u_obj_rec  = IFT2Dc(FT_u1 .* prop_focus); % Cập nhật u_obj_rec cho mục 4
 
 figure('Name', 'Focused Reconstruction (Phase Retrieval)', 'Color', 'w');
 subplot(1,2,1);
@@ -266,8 +235,7 @@ axis image; colormap gray; colorbar;
 title(sprintf('Focused Phase ($z = %.3f$ mm)', z_focus));
 xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)');
 
-%%
-% %% 4. CROSS-SECTION EVALUATION
+%% 4. CROSS-SECTION EVALUATION
 % amp_rec = abs(u_obj_rec);
 % 
 % fig = figure('Color', 'w', 'Name', 'Select Cross-section');
