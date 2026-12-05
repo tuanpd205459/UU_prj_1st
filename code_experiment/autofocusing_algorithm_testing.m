@@ -62,7 +62,7 @@ I_bg   = imread(bg_file);
 
 % Center-crop về tối đa 1024 x 1024
 [Ny, Nx] = size(I_obj1);
-roi_size = min([1024, Ny, Nx]);
+roi_size = min([512, Ny, Nx]);
 r_start  = floor((Ny - roi_size)/2) + 1;
 c_start  = floor((Nx - roi_size)/2) + 1;
 
@@ -120,7 +120,7 @@ amp1_measured = sqrt(hologram1);
 amp2_measured = sqrt(hologram2);
 
 %% 3. PHASE RETRIEVAL (Plane-to-Plane)
-Iterations    = 2;
+Iterations    = 100;
 prop_dz       = Propagator(Ny, Nx, lambda, area_y, area_x, dz);
 prop_minus_dz = Propagator(Ny, Nx, lambda, area_y, area_x, -dz);
 prop_minus_z1 = Propagator(Ny, Nx, lambda, area_y, area_x, -z1);
@@ -141,7 +141,10 @@ for iter = 1:Iterations
     
 end
 %%
-zs = (z1 - 1.5e-3 : 0.05e-3 : z1 + 1.5e-3);
+figure;
+imagesc(abs(u1));
+title("amplitude u1");
+zs = (z1 - 1.5e-3 : 0.01e-3 : z1 + 1.5e-3);
 [zBest, s] = sog_autofocus(u1, zs, 639e-9, 2e-6, 1, 'tamura');
 
 fprintf('zBest (ToG): %.3f mm\n', zBest * 1e3);
@@ -178,20 +181,6 @@ DarkFocusGUI_single(fC, opts, DarkVolume);
 % Tái tạo lại bằng trường phức u1 (đã khử twin-image từ mục 3) tại đúng z_focus
 z_focus_m  = z_focus * 1e-3; % Đổi về mét
 prop_focus = Propagator(Ny, Nx, lambda, area_y, area_x, -z_focus_m);
-u_obj_rec  = IFT2Dc(FT_u1 .* prop_focus); % Cập nhật u_obj_rec cho mục 4
-
-figure('Name', 'Focused Reconstruction (Phase Retrieval)', 'Color', 'w');
-subplot(1,2,1);
-imagesc(x_um, y_um, abs(u_obj_rec));
-axis image; colormap gray; colorbar;
-title(sprintf('Focused Amplitude ($z = %.3f$ mm)', z_focus));
-xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)');
-
-subplot(1,2,2);
-imagesc(x_um, y_um, angle(u_obj_rec));
-axis image; colormap gray; colorbar;
-title(sprintf('Focused Phase ($z = %.3f$ mm)', z_focus));
-xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)');
 
 %% 4. CROSS-SECTION EVALUATION
 % amp_rec = abs(u_obj_rec);
