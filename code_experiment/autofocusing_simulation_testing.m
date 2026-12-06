@@ -45,8 +45,11 @@ cfg.dz        = 2.0e-3;              % z2 - z1 (giống idx1 = 4, idx2 = 8)
 cfg.scan_off  = 0.3e-3;              % lệch tâm quét so với z1 thật (giả lập sai số đọc stage)
 cfg.scan_hw   = 1.5e-3;              % nửa bề rộng dải quét, DÙNG CHUNG cho cả 2 thuật toán (m)
 cfg.scan_step = 10e-6;               % bước quét chung (m)
-cfg.obj_type  = 'amp';               % 'amp' | 'phase' | 'mixed'
-cfg.noise_rel = 0.01;                % nhiễu Gauss so với mean (0 = không nhiễu)
+cfg.obj_type   = 'mixed';             % 'lines' | 'grating' | 'dots' | 'mixed'  (vật pha thuần)
+cfg.phase_peak = 1;                 % độ lệch pha cực đại (rad) = 2*pi*dn*L/lambda0
+cfg.line_w     = 5e-6;                % bề rộng vạch/đường (m); nên >= 2 pixel
+cfg.absorb     = 0;                   % hấp thụ tương đối ở vùng ghi (0 = pha thuần)
+cfg.noise_rel  = 0.01;                % nhiễu Gauss so với mean (0 = không nhiễu)
 cfg.seed      = 1;
 Iterations    = 100;                 % số vòng phase retrieval
 do_sweep      = true;                % true: quét nhiều z1 và nhiều loại vật (mất vài phút)
@@ -74,18 +77,22 @@ fprintf('Độ trùng vật thật / tái tạo tại -z1:  hologram-only = %.3f
 % --- Figure 1: dữ liệu mô phỏng + tái tạo tại z1 thật
 x_um = ((1:cfg.N) - floor(cfg.N/2) - 1) * cfg.dx * 1e6;
 figure('Color', 'w', 'Position', [100, 100, 1150, 700]);
-subplot(2,3,1); imagesc(x_um, x_um, abs(R.t_roi));   axis image; colormap(gca, gray); colorbar;
-title('True amplitude'); xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)');
-subplot(2,3,2); imagesc(x_um, x_um, angle(R.t_roi)); axis image; colormap(gca, gray); colorbar;
+subplot(2,3,1); imagesc(x_um, x_um, angle(R.t_roi));      axis image; colormap(gca, gray); colorbar;
 title('True phase (rad)'); xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)');
-subplot(2,3,3); imagesc(x_um, x_um, R.hologram1);    axis image; colormap(gca, gray); colorbar;
+subplot(2,3,2); imagesc(x_um, x_um, R.hologram1);         axis image; colormap(gca, gray); colorbar;
 title('Hologram 1 ($z_1$)'); xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)');
-subplot(2,3,4); imagesc(x_um, x_um, R.hologram2);    axis image; colormap(gca, gray); colorbar;
+subplot(2,3,3); imagesc(x_um, x_um, R.hologram2);         axis image; colormap(gca, gray); colorbar;
 title('Hologram 2 ($z_2$)'); xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)');
-subplot(2,3,5); imagesc(x_um, x_um, abs(R.u_obj_holo)); axis image; colormap(gca, gray); colorbar;
-title('Back-prop at $-z_1$, hologram only'); xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)');
-subplot(2,3,6); imagesc(x_um, x_um, abs(R.u_obj_PR));   axis image; colormap(gca, gray); colorbar;
-title('Back-prop at $-z_1$, after PR'); xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)');
+subplot(2,3,4); imagesc(x_um, x_um, angle(R.u_obj_holo)); axis image; colormap(gca, gray); colorbar;
+title('Phase, back-prop $-z_1$, hologram only'); xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)');
+subplot(2,3,5); imagesc(x_um, x_um, angle(R.u_obj_PR));   axis image; colormap(gca, gray); colorbar;
+title('Phase, back-prop $-z_1$, after PR'); xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)');
+subplot(2,3,6); imagesc(x_um, x_um, abs(R.u_obj_PR));     axis image; colormap(gca, gray); colorbar;
+title('Amplitude, back-prop $-z_1$, after PR'); xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)');
+figure;
+imagesc(x_um, x_um, abs(R.t_roi));      axis image; colormap(gca, gray); colorbar;
+title('True phase (rad)'); xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)');
+
 
 % --- Figure 2: đường cong focus (min-max normalize để đặt chung 1 trục)
 mm_norm = @(v) (v - min(v)) ./ (max(v) - min(v) + eps);
@@ -237,27 +244,66 @@ function R = run_case(cfg, Iterations, verbose)
 end
 
 function t = make_object(cfg)
-    % Các hạt tròn mép mềm, nằm trong ROI. Cùng seed => cùng vị trí cho mọi obj_type.
-    Ns = cfg.Ns;  dx = cfg.dx;
+    % Vật PHA thuần mô phỏng pattern laser ghi trong cover glass:
+    %   'lines'   : các đoạn thẳng ngẫu nhiên (kiểu waveguide)
+    %   'grating' : 2 ô cách tử 160x160 um (pitch 16 um và 24 um, xoay khác nhau)
+    %   'dots'    : mảng chấm 5x5 (voxel), pitch 50 um, đường kính 10 um
+    %   'mixed'   : cả ba
+    % m (0..1, mép mềm ~1 pixel) -> pha = phase_peak * m ;  t = (1 - absorb*m) .* exp(i*pha)
+    Ns = cfg.Ns;  dx = cfg.dx;  um = 1e-6;
     rng(cfg.seed);
     x = ((1:Ns) - Ns/2 - 1) * dx;
     [X, Y] = meshgrid(x, x);
-    A = zeros(Ns);   % độ hấp thụ
-    P = zeros(Ns);   % pha (rad)
-    half = 0.40 * cfg.N * dx;
-    for k = 1:25
-        cx = (2*rand - 1) * half;
-        cy = (2*rand - 1) * half;
-        r  = (5 + 10*rand) * 1e-6;       % bán kính 5-15 um
-        a  = 0.5 + 0.45*rand;            % hấp thụ 0.5-0.95
-        ph = 0.8 + 1.2*rand;             % pha 0.8-2.0 rad
-        m  = 0.5 * (1 - tanh((hypot(X - cx, Y - cy) - r) / dx));
-        if any(strcmp(cfg.obj_type, {'amp', 'mixed'})),   A = max(A, a*m);  end
-        if any(strcmp(cfg.obj_type, {'phase', 'mixed'})), P = P + ph*m;     end
+    w = cfg.line_w;
+    m = zeros(Ns);
+
+    % --- đường thẳng: vị trí, góc, độ dài, biên độ pha ngẫu nhiên (nằm trong ROI)
+    if any(strcmp(cfg.obj_type, {'lines', 'mixed'}))
+        for k = 1:10
+            hl = (30 + 70*rand) * um;                           % nửa chiều dài 30-100 um
+            c  = (2*rand(1,2) - 1) * (0.45*cfg.N*dx - hl);      % tâm
+            th = pi * rand;                                     % góc
+            d  = hl * [cos(th), sin(th)];
+            m  = max(m, (0.6 + 0.4*rand) * seg_mask(X, Y, c - d, c + d, w, dx));
+        end
     end
-    t = (1 - A) .* exp(1i * P);
+
+    % --- cách tử: [cx cy pitch angle] (um, um, um, độ)
+    if any(strcmp(cfg.obj_type, {'grating', 'mixed'}))
+        gr = [-200, 0, 16,  0;
+               200, 0, 24, 60];
+        for k = 1:size(gr, 1)
+            p  = gr(k,3) * um;  th = gr(k,4) * pi/180;
+            u  =  (X - gr(k,1)*um)*cos(th) + (Y - gr(k,2)*um)*sin(th);   % vuông góc vạch
+            v  = -(X - gr(k,1)*um)*sin(th) + (Y - gr(k,2)*um)*cos(th);   % dọc vạch
+            d  = abs(mod(u + p/2, p) - p/2);                             % khoảng cách tới vạch gần nhất
+            inside = (abs(u) <= 80*um) & (abs(v) <= 80*um);
+            m  = max(m, inside .* 0.5 .* (1 - tanh((d - w/2) / dx)));
+        end
+    end
+
+    % --- mảng chấm 5x5
+    if any(strcmp(cfg.obj_type, {'dots', 'mixed'}))
+        p  = 50*um;  rd = 5*um;
+        dc = [0, 0];
+        if strcmp(cfg.obj_type, 'mixed'), dc = [0, -280] * um; end   % tránh chồng lên cách tử
+        u  = X - dc(1);  v = Y - dc(2);
+        d  = hypot(mod(u + p/2, p) - p/2, mod(v + p/2, p) - p/2);
+        inside = (abs(u) < 2.5*p) & (abs(v) < 2.5*p);
+        m  = max(m, inside .* 0.5 .* (1 - tanh((d - rd) / dx)));
+    end
+
+    t = (1 - cfg.absorb * m) .* exp(1i * cfg.phase_peak * m);
 end
 
+function m = seg_mask(X, Y, a, b, w, dx)
+    % Mặt nạ mềm quanh đoạn thẳng a->b, bề rộng w
+    ab = b - a;
+    s  = ((X - a(1))*ab(1) + (Y - a(2))*ab(2)) / sum(ab.^2);
+    s  = min(max(s, 0), 1);
+    d  = hypot(X - (a(1) + s*ab(1)), Y - (a(2) + s*ab(2)));
+    m  = 0.5 * (1 - tanh((d - w/2) / dx));
+end
 function I = sim_hologram(t, cfg, z, seed)
     U = asm_forward(t, cfg.lambda, cfg.dx, z);   % chiếu sáng sóng phẳng biên độ 1
     I = abs(U).^2;
