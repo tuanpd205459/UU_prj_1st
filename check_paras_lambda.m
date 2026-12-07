@@ -2,8 +2,8 @@ clc; clear; close all;
 tic
 
 %% 1. SYSTEM & SENSOR PARAMETERS (FIXED ACROSS SWEEP)
-z1 = 350e-6;                    % Fixed distance z1 (m)
-dz = 50e-6;                    % Fixed plane spacing z2 - z1 (m)
+z1 = 3500e-6;                    % Fixed distance z1 (m)
+dz = 1000e-6;                    % Fixed plane spacing z2 - z1 (m)
 z2 = z1 + dz;
 
 % Define sweep configurations: [lambda_0 (m), refractive_index]
@@ -13,8 +13,8 @@ configs = [
 ];
 short_labels = {'405nm (n=1)', '267nm (n=1.515)'};
 
-area = 1000e-6;                  % FOV (m)
-dx = 200e-9;                    % Pixel pitch (m)
+area = 1024e-6;                  % FOV (m)
+dx = 2e-6;                    % Pixel pitch (m)
 N = round(area/dx);
 dy = dx;
 
@@ -35,7 +35,7 @@ idx_roi  = abs(x_um) <= x_roi_um;
 x_cut    = x_um(idx_roi);
 
 %% 2. CREATE OBJECT (COMPUTED ONCE OUTSIDE LOOP)
-object_width_nm    = 200;       % Width of each slit (nm)
+object_width_nm    = 2000;       % Width of each slit (nm)
 object_length_nm   = 5000;      % Length of each slit (nm)
 center_distance_nm = 400;       % Center-to-center distance (nm) -> 200 nm gap
 
