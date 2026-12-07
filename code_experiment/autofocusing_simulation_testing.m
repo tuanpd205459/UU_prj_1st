@@ -32,19 +32,19 @@ y_um = x * 1e6;
 n_glass    = 1.515;     % Chiết suất kính cover glass tại 633 nm
 n_med      = 1.000;     % Chiết suất môi trường (1.000 = Air, 1.333 = Water)
 etch_depth = 300e-9;    % Độ sâu rãnh khắc: 300 nm
-size_edge = 15; % Tăng vừa phải để nét rõ hơn nhưng vẫn giữ được lòng rỗng
+size_edge = 30; % Tăng vừa phải để nét rõ hơn nhưng vẫn giữ được lòng rỗng
 
 m_edge = zeros(N);
 for xc = [-540, -180, 180, 540] * um
     d_rect = max(abs(X - xc) - 100*um, abs(Y) - 550*um);
-    m_edge = max(m_edge, exp(-(d_rect / (size_edge*um)).^2));
+    m_edge = max(m_edge, exp(-(d_rect / (size_edge*um)).^10));
 end
 
 % Phân bố độ sâu bị lấy đi (m)
 delta_h = m_edge * etch_depth;
 
 % --- MÔ HÌNH QUANG HỌC CỦA VẬT THỂ ---
-scattering_loss = 0.0;  % Đặt 0.05 - 0.1 nếu muốn giả lập tán xạ nhẹ ở mép rãnh
+scattering_loss = 0.15;  % Đặt 0.05 - 0.1 nếu muốn giả lập tán xạ nhẹ ở mép rãnh
 amplitude = max(1.0 - scattering_loss * m_edge, 0.05);
 ph = (2 * pi / lambda) * (n_med - n_glass) * delta_h;
 
@@ -94,7 +94,7 @@ title(sprintf('Hologram 2 ($z_2 = %d$ $\\mu$m)', round(z2*1e6)));
 xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)'); colorbar; colormap gray;
 
 %% 5. PHASE RETRIEVAL (Plane-to-Plane / Gerchberg-Saxton)
-Iterations = 300;
+Iterations = 100;
 prop_dz = Propagator(N, lambda, area, dz);
 prop_minus_dz = Propagator(N, lambda, area, -dz);
 prop_minus_z1 = Propagator(N, lambda, area, -z1);
