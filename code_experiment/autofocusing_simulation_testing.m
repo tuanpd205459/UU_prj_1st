@@ -9,80 +9,47 @@ set(groot, 'defaultAxesFontName', 'Times New Roman', ...
            'defaultLegendInterpreter', 'latex');
 
 lambda = 633e-9;        % Wavelength (m) - HeNe Laser
-z1 = 4000e-6;            % Distance to Plane 1 (m)
+z1 = 4000e-6;           % Distance to Plane 1 (m)
 z2 = 5100e-6;           % Distance to Plane 2 (m)
 dz = z2 - z1;
 
-% Grid & Pixel parameters (Tự định nghĩa kích thước lưới thay cho ảnh USAF)
+% Grid & Pixel parameters
 N = 1024;               % Grid size (N x N)
 Nx = N; Ny = N;
-dx = 2e-6;            % Pixel size (104 nm)
+dx = 2e-6;              % Pixel size (2 um -> FOV = 2048 um)
 dy = dx;
 area = dx * Nx;         % Field of View (FOV)
 
-%% 2. COORDINATE GRID & LASER-ABLATED COVER GLASS OBJECT
-x = ((0:Nx-1) - (Nx-1)/2) * dx;
-y = ((0:Ny-1) - (Ny-1)/2) * dy;
-[X, Y] = meshgrid(x, y);
+%% 2. TẠO VẬT MẪU (4 viền hình chữ nhật khắc laser)
+um = 1e-6;
+x = ((1:N) - N/2 - 1) * dx;
+[X, Y] = meshgrid(x);
 
 x_um = x * 1e6;
-y_um = y * 1e6;
-FOV_x = Nx * dx;
-FOV_y = Ny * dy;
+y_um = x * 1e6;
 
 % --- Thông số vật lý của kính Cover Glass & Laser Ablation ---
-n_glass = 1.515;        % Chiết suất kính borosilicate (BK7 / cover glass) tại 633 nm
-n_air   = 1.000;        % Chiết suất không khí
-etch_depth = 300e-9;    % Độ sâu bị laser đánh bay: 300 nm (0.3 um)
+n_glass    = 1.515;     % Chiết suất kính cover glass tại 633 nm
+n_med      = 1.000;     % Chiết suất môi trường (1.000 = Air, 1.333 = Water)
+etch_depth = 300e-9;    % Độ sâu rãnh khắc: 300 nm
+size_edge = 15; % Tăng vừa phải để nét rõ hơn nhưng vẫn giữ được lòng rỗng
 
-% Tạo mặt nạ hình học vùng bị laser khắc (Ví dụ: hệ thống vi kênh / vi mạch / lỗ tròn)
-ablation_mask = zeros(Ny, Nx);
+m_edge = zeros(N);
+for xc = [-540, -180, 180, 540] * um
+    d_rect = max(abs(X - xc) - 100*um, abs(Y) - 550*um);
+    m_edge = max(m_edge, exp(-(d_rect / (size_edge*um)).^2));
+end
 
-% 1. Ba thanh chữ nhật song song (mô phỏng rãnh khắc vi lưu / cách tử)
-ablation_mask(abs(Y + 18e-6) < 3e-6 & abs(X) < 25e-6) = 1;
-ablation_mask(abs(Y)         < 3e-6 & abs(X) < 25e-6) = 1;
-ablation_mask(abs(Y - 18e-6) < 3e-6 & abs(X) < 25e-6) = 1;
-
-% 2. Vòng tròn đồng tâm (mô phỏng vi thấu kính / hố khoan laser)
-R = sqrt((X + 12e-6).^2 + (Y - 32e-6).^2);
-ablation_mask(R < 6e-6) = 1;
-
-% 3. Dấu cộng định vị (Alignment cross)
-ablation_mask((abs(X - 18e-6) < 1.5e-6 & abs(Y - 32e-6) < 7e-6) | ...
-              (abs(Y - 32e-6) < 1.5e-6 & abs(X - 18e-6) < 7e-6)) = 1;
-
-% Làm mượt biên vết khắc để mô phỏng kích thước spot size của chùm laser (~0.5 um)
-laser_spot_sigma = 0.4e-6 / dx; % Độ rộng bờ chuyển tiếp tính theo pixel
-ablation_profile = imgaussfilt(ablation_mask, laser_spot_sigma);
-
-% Phân bố độ sâu h(x,y) bị lấy đi (m)
-delta_h = ablation_profile * etch_depth;
+% Phân bố độ sâu bị lấy đi (m)
+delta_h = m_edge * etch_depth;
 
 % --- MÔ HÌNH QUANG HỌC CỦA VẬT THỂ ---
-% Trường hợp chuẩn: Pure Phase Object (biên độ truyền qua = 1 trên toàn bộ FOV)
-% (Nếu vết khắc nhám gây tán xạ nhẹ, đổi scattering_loss thành 0.05 - 0.15)
-scattering_loss = 0.0;  
-amplitude = 1.0 - scattering_loss * ablation_profile;
+scattering_loss = 0.0;  % Đặt 0.05 - 0.1 nếu muốn giả lập tán xạ nhẹ ở mép rãnh
+amplitude = max(1.0 - scattering_loss * m_edge, 0.05);
+ph = (2 * pi / lambda) * (n_med - n_glass) * delta_h;
 
-% Độ lệch pha: vùng bị khắc mất kính nên pha trễ ít hơn -> giá trị pha âm
-% Với delta_h = 300 nm, n_glass = 1.515 => delta_phi ≈ -1.53 rad
-ph = (2 * pi / lambda) * (n_air - n_glass) * delta_h;
-
-% Hàm truyền qua phức (Complex Transmission Function)
+% Hàm truyền qua phức
 T = amplitude .* exp(1i * ph);
-
-fprintf('\n========== SIMULATION PARAMETERS ==========\n');
-fprintf('Object mode    : Laser-Ablated Cover Glass (Pure Phase)\n');
-fprintf('Refractive idx : n_glass = %.3f, n_air = %.3f\n', n_glass, n_air);
-fprintf('Etch depth     : %.1f nm\n', etch_depth*1e9);
-fprintf('Max Phase shift: %.3f rad\n', min(ph(:)));
-fprintf('Grid size      : %d x %d pixels\n', Nx, Ny);
-fprintf('Pixel size     : %.2f nm\n', dx*1e9);
-fprintf('FOV            : %.3f x %.3f um\n', FOV_x*1e6, FOV_y*1e6);
-fprintf('Wavelength     : %.1f nm\n', lambda*1e9);
-fprintf('Plane z1       : %.3f um\n', z1*1e6);
-fprintf('Plane z2       : %.3f um\n', z2*1e6);
-fprintf('Distance dz    : %.3f um\n', dz*1e6);
 
 %% 3. HOLOGRAM SIMULATION
 prop_z1 = Propagator(N, lambda, area, z1);
@@ -104,7 +71,7 @@ figure('Name', 'Laser-Ablated Object and Measured Holograms', 'Color', 'w', 'Pos
 % Object amplitude
 subplot(2,2,1);
 imagesc(x_um, y_um, amplitude); axis image;
-title('Object Amplitude (Uniform = 1)'); xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)');
+title('Object Amplitude'); xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)');
 colorbar; clim([0 1.1]); colormap gray;
 
 % Object phase
@@ -192,8 +159,8 @@ profile_true_ph = interp2(X_grid, Y_grid, ph, x_line, y_line, 'linear');
 distance = hypot(x_line - x_line(1), y_line - y_line(1));
 
 % Quy đổi ngược từ pha phục hồi sang độ sâu khắc (nm)
-depth_rec_nm  = profile_rec_ph * lambda / (2 * pi * (n_air - n_glass)) * 1e9;
-depth_true_nm = profile_true_ph * lambda / (2 * pi * (n_air - n_glass)) * 1e9;
+depth_rec_nm  = profile_rec_ph * lambda / (2 * pi * (n_med - n_glass)) * 1e9;
+depth_true_nm = profile_true_ph * lambda / (2 * pi * (n_med - n_glass)) * 1e9;
 
 figure('Color','w', 'Position', [250, 250, 900, 400]);
 subplot(1,2,1);
