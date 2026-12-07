@@ -8,10 +8,10 @@ set(groot, 'defaultAxesFontName', 'Times New Roman', ...
            'defaultTextInterpreter', 'latex', ...
            'defaultLegendInterpreter', 'latex');
 
-lambda = 633e-9;        % Wavelength (m) - HeNe Laser
-z1 = 4000e-6;           % Distance to Plane 1 (m)
-z2 = 5100e-6;           % Distance to Plane 2 (m)
-dz = z2 - z1;
+lambda = 639e-9;        % Wavelength (m)
+% Danh sách đa chiều cao (Multi-height) với khoảng cách tăng dần để phủ cả tần số cao & thấp
+z_planes = [2000, 3500, 5500, 8500, 13000, 19000] * 1e-6; % (m)
+num_planes = length(z_planes);
 
 % Grid & Pixel parameters
 N = 1024;               % Grid size (N x N)
@@ -29,7 +29,7 @@ x_um = x * 1e6;
 y_um = x * 1e6;
 
 % --- Thông số vật lý của kính Cover Glass & Laser Ablation ---
-n_glass    = 1.515;     % Chiết suất kính cover glass tại 633 nm
+n_glass    = 1.515;     % Chiết suất kính cover glass
 n_med      = 1.000;     % Chiết suất môi trường (1.000 = Air, 1.333 = Water)
 etch_depth = 300e-9;    % Độ sâu rãnh khắc: 300 nm
 
@@ -44,29 +44,31 @@ end
 delta_h = m_edge * etch_depth;
 
 % --- MÔ HÌNH QUANG HỌC CỦA VẬT THỂ ---
-scattering_loss = 0.3; % Giảm biên độ nhẹ 5% do tán xạ mép rãnh
+scattering_loss = 0.3; 
 amplitude = max(1.0 - scattering_loss * m_edge, 0.05);
 ph = (2 * pi / lambda) * (n_med - n_glass) * delta_h;
 
 % Hàm truyền qua phức
 T = amplitude .* exp(1i * ph);
 
-%% 3. HOLOGRAM SIMULATION
-prop_z1 = Propagator(N, lambda, area, z1);
-prop_z2 = Propagator(N, lambda, area, z2);
+%% 3. MULTI-HEIGHT HOLOGRAM SIMULATION
+holograms     = zeros(N, N, num_planes);
+amp_measured  = zeros(N, N, num_planes);
+props_forward = zeros(N, N, num_planes);
+props_back    = zeros(N, N, num_planes);
 
-field_z1_true = IFT2Dc(FT2Dc(T) .* prop_z1);
-field_z2_true = IFT2Dc(FT2Dc(T) .* prop_z2);
+T_spec = FT2Dc(T);
+for k = 1:num_planes
+    props_forward(:,:,k) = Propagator(N, lambda, area,  z_planes(k));
+    props_back(:,:,k)    = Propagator(N, lambda, area, -z_planes(k));
+    
+    field_z = IFT2Dc(T_spec .* props_forward(:,:,k));
+    holograms(:,:,k)    = abs(field_z).^2;
+    amp_measured(:,:,k) = sqrt(holograms(:,:,k));
+end
 
-% Cường độ (hologram) và biên độ đo được
-hologram1 = abs(field_z1_true).^2; 
-hologram2 = abs(field_z2_true).^2;
-
-amp1_measured = sqrt(hologram1);
-amp2_measured = sqrt(hologram2);
-
-%% 4. VISUALIZATION (OBJECT & HOLOGRAMS)
-figure('Name', 'Laser-Ablated Object and Measured Holograms', 'Color', 'w', 'Position', [80 80 1100 750]);
+%% 4. VISUALIZATION (OBJECT & REPRESENTATIVE HOLOGRAMS)
+figure('Name', 'Laser-Ablated Object and Multi-Height Holograms', 'Color', 'w', 'Position', [80 80 1100 750]);
 
 subplot(2,2,1);
 imagesc(x_um, y_um, amplitude); axis image;
@@ -80,73 +82,83 @@ xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)');
 colorbar; colormap gray;
 
 subplot(2,2,3); 
-imagesc(x_um, y_um, hologram1); axis image;
-title(sprintf('Hologram 1 ($z_1 = %d$ $\\mu$m)', round(z1*1e6))); 
+imagesc(x_um, y_um, holograms(:,:,1)); axis image;
+title(sprintf('Hologram 1 ($z_1 = %d$ $\\mu$m)', round(z_planes(1)*1e6))); 
 xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)'); colorbar; colormap gray;
 
 subplot(2,2,4); 
-imagesc(x_um, y_um, hologram2); axis image;
-title(sprintf('Hologram 2 ($z_2 = %d$ $\\mu$m)', round(z2*1e6))); 
+imagesc(x_um, y_um, holograms(:,:,end)); axis image;
+title(sprintf('Hologram %d ($z_%d = %d$ $\\mu$m)', num_planes, num_planes, round(z_planes(end)*1e6))); 
 xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)'); colorbar; colormap gray;
 
-%% 5. PHASE RETRIEVAL WITH SIMPLE STOPPING CRITERION (E_I1 < epsilon)
-max_iter = 500;         % Số vòng lặp tối đa
-epsilon  = 1e-3;        % Ngưỡng sai số tương đối (0.1%)
+%% 5. MULTI-HEIGHT PHASE RETRIEVAL (SEQUENTIAL / PARALLEL-AVERAGED GS)
+max_iter = 300;         % Số vòng lặp tối đa
+epsilon  = 1e-4;        % Ngưỡng sai số tương đối (0.01%)
 
-prop_dz       = Propagator(N, lambda, area, dz);
-prop_minus_dz = Propagator(N, lambda, area, -dz);
-prop_minus_z1 = Propagator(N, lambda, area, -z1);
+% Khởi tạo trường sóng tại mặt phẳng vật z = 0 bằng cách truyền ngược trung bình
+u_obj = zeros(N, N);
+for k = 1:num_planes
+    u_obj = u_obj + IFT2Dc(FT2Dc(amp_measured(:,:,k)) .* props_back(:,:,k)) / num_planes;
+end
 
-u1 = amp1_measured .* exp(1i * zeros(N, N));
-I1_true = hologram1;
-err_I1  = zeros(max_iter, 1);
+err_I_total = zeros(max_iter, 1);
 actual_iter = max_iter;
 
 for iter = 1:max_iter
-    % 1. Lan truyền z1 -> z2 và ép biên độ đo tại z2
-    u2_sim = IFT2Dc(FT2Dc(u1) .* prop_dz);
-    u2 = amp2_measured .* exp(1i * angle(u2_sim)); 
+    % Cập nhật tuần tự qua tất cả các mặt phẳng chiều cao
+    for k = 1:num_planes
+        % 1. Lan truyền từ vật (z=0) tới mặt phẳng z_k
+        u_zk_sim = IFT2Dc(FT2Dc(u_obj) .* props_forward(:,:,k));
+        
+        % 2. Ép biên độ đo được tại z_k, giữ nguyên pha ước lượng
+        u_zk = amp_measured(:,:,k) .* exp(1i * angle(u_zk_sim));
+        
+        % 3. Lan truyền ngược từ z_k về mặt phẳng vật (z=0)
+        u_obj = IFT2Dc(FT2Dc(u_zk) .* props_back(:,:,k));
+        
+        % 4. Ràng buộc vật lý tại mặt phẳng vật (tùy chọn nhưng giảm gợn & bệ pha rất mạnh):
+        % Biên độ truyền qua không thể lớn hơn 1 (không có nguồn phát thêm ánh sáng)
+        amp_est = min(abs(u_obj), 1.0);
+        u_obj = amp_est .* exp(1i * angle(u_obj));
+    end
     
-    % 2. Lan truyền ngược z2 -> z1
-    u1_sim = IFT2Dc(FT2Dc(u2) .* prop_minus_dz); 
+    % Tính sai số cường độ tương đối trung bình trên toàn bộ các mặt phẳng
+    u_obj_spec = FT2Dc(u_obj);
+    err_sum = 0;
+    for k = 1:num_planes
+        I_rec_k = abs(IFT2Dc(u_obj_spec .* props_forward(:,:,k))).^2;
+        err_sum = err_sum + norm(I_rec_k - holograms(:,:,k), 'fro') / norm(holograms(:,:,k), 'fro');
+    end
+    err_I_total(iter) = err_sum / num_planes;
     
-    % 3. Tính sai số tương đối giữa I1 đo và I1' tái tạo (đã chuẩn hóa)
-    I1_rec = abs(u1_sim).^2;
-    err_I1(iter) = norm(I1_rec - I1_true, 'fro') / norm(I1_true, 'fro');
-    
-    % 4. Ép biên độ đo tại z1 cho vòng lặp kế tiếp
-    u1 = amp1_measured .* exp(1i * angle(u1_sim));
-    
-    % 5. Điều kiện dừng: sai lệch nhỏ hơn epsilon
-    if err_I1(iter) < epsilon
+    % Điều kiện dừng
+    if err_I_total(iter) < epsilon
         actual_iter = iter;
-        fprintf('Hội tụ tại vòng lặp %d (E_I1 = %.4e < %.1e)\n', iter, err_I1(iter), epsilon);
+        fprintf('Hội tụ tại vòng lặp %d (Mean E_I = %.4e < %.1e)\n', iter, err_I_total(iter), epsilon);
         break;
     end
 end
 
-err_I1 = err_I1(1:actual_iter);
+err_I_total = err_I_total(1:actual_iter);
 
-% Tái tạo mặt phẳng vật sau khi dừng và hiệu chỉnh pha nền về 0
-u_obj_rec = IFT2Dc(FT2Dc(u1) .* prop_minus_z1);
-phase_rec = angle(u_obj_rec);
+% Tách pha tái tạo và hiệu chỉnh pha nền về 0
+phase_rec = angle(u_obj);
 bg_phase = median(phase_rec(:));
 phase_rec_shifted = angle(exp(1i * (phase_rec - bg_phase)));
 
-fprintf('Final Relative Intensity Error at Plane 1: %.4e (sau %d iterations)\n', err_I1(end), actual_iter);
+fprintf('Final Mean Relative Intensity Error: %.4e (sau %d iterations)\n', err_I_total(end), actual_iter);
 
 % Vẽ đường hội tụ theo thang logarit
-figure('Name', 'Convergence Curve (Log Scale)', 'Color', 'w', 'Position', [200, 200, 600, 420]);
-semilogy(1:actual_iter, err_I1, 'Color', '#0072BD', 'LineWidth', 1.6); hold on;
+figure('Name', 'Multi-Height Convergence Curve', 'Color', 'w', 'Position', [200, 200, 600, 420]);
+semilogy(1:actual_iter, err_I_total, 'Color', '#0072BD', 'LineWidth', 1.6); hold on;
 yline(epsilon, '--', 'Color', '#D95319', 'LineWidth', 1.4);
-plot(actual_iter, err_I1(end), 'o', 'MarkerSize', 7, 'MarkerFaceColor', '#D95319', 'Color', '#D95319');
+plot(actual_iter, err_I_total(end), 'o', 'MarkerSize', 7, 'MarkerFaceColor', '#D95319', 'Color', '#D95319');
 grid on;
 xlabel('Iteration');
-ylabel('Relative Intensity Error $\|I_1'''' - I_1\|_F / \|I_1\|_F$');
+ylabel('Mean Relative Intensity Error $\frac{1}{M}\sum \|I_k'''' - I_k\|_F / \|I_k\|_F$');
 legend('Error Curve', sprintf('Threshold $\\epsilon = %.1e$', epsilon), ...
        sprintf('Stop at Iter %d', actual_iter), 'Location', 'northeast');
-title('GS Convergence at Plane 1 (Log Scale)');
-
+title(sprintf('Multi-Height GS Convergence (%d Planes)', num_planes));
 
 toc
 
@@ -204,8 +216,8 @@ title('Reconstructed Etch Depth Profile');
 % =========================================================================
 function p = Propagator(N, lambda, area, z)
     [X, Y] = meshgrid(1:N, 1:N);
-    alpha = lambda * (Y - N/2 - 1) / area;
-    beta  = lambda * (X - N/2 - 1) / area;
+    alpha = lambda * (X - N/2 - 1) / area;
+    beta  = lambda * (Y - N/2 - 1) / area;
     mask = (alpha.^2 + beta.^2) <= 1;
     
     p = zeros(N, N);
