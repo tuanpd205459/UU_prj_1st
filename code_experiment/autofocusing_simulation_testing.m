@@ -44,7 +44,7 @@ end
 delta_h = m_edge * etch_depth;
 
 % --- MÔ HÌNH QUANG HỌC CỦA VẬT THỂ ---
-scattering_loss = 0.05; % Giảm biên độ nhẹ 5% do tán xạ mép rãnh
+scattering_loss = 0.3; % Giảm biên độ nhẹ 5% do tán xạ mép rãnh
 amplitude = max(1.0 - scattering_loss * m_edge, 0.05);
 ph = (2 * pi / lambda) * (n_med - n_glass) * delta_h;
 
@@ -90,8 +90,8 @@ title(sprintf('Hologram 2 ($z_2 = %d$ $\\mu$m)', round(z2*1e6)));
 xlabel('$x$ ($\mu$m)'); ylabel('$y$ ($\mu$m)'); colorbar; colormap gray;
 
 %% 5. PHASE RETRIEVAL WITH SIMPLE STOPPING CRITERION (E_I1 < epsilon)
-max_iter = 300;         % Số vòng lặp tối đa (phòng trường hợp không đạt ngưỡng)
-epsilon  = 1e-4;        % Ngưỡng sai số cho phép
+max_iter = 500;         % Số vòng lặp tối đa
+epsilon  = 1e-3;        % Ngưỡng sai số tương đối (0.1%)
 
 prop_dz       = Propagator(N, lambda, area, dz);
 prop_minus_dz = Propagator(N, lambda, area, -dz);
@@ -110,14 +110,14 @@ for iter = 1:max_iter
     % 2. Lan truyền ngược z2 -> z1
     u1_sim = IFT2Dc(FT2Dc(u2) .* prop_minus_dz); 
     
-    % 3. Tính sai số giữa I1 đo và I1' tái tạo (trước khi ép lại biên độ)
+    % 3. Tính sai số tương đối giữa I1 đo và I1' tái tạo (đã chuẩn hóa)
     I1_rec = abs(u1_sim).^2;
     err_I1(iter) = norm(I1_rec - I1_true, 'fro') / norm(I1_true, 'fro');
     
     % 4. Ép biên độ đo tại z1 cho vòng lặp kế tiếp
     u1 = amp1_measured .* exp(1i * angle(u1_sim));
     
-    % 5. Điều kiện dừng đơn giản: sai lệch nhỏ hơn epsilon
+    % 5. Điều kiện dừng: sai lệch nhỏ hơn epsilon
     if err_I1(iter) < epsilon
         actual_iter = iter;
         fprintf('Hội tụ tại vòng lặp %d (E_I1 = %.4e < %.1e)\n', iter, err_I1(iter), epsilon);
@@ -125,19 +125,17 @@ for iter = 1:max_iter
     end
 end
 
-% Cắt bỏ phần tử thừa nếu dừng sớm
 err_I1 = err_I1(1:actual_iter);
 
-% Tái tạo mặt phẳng vật sau khi dừng
+% Tái tạo mặt phẳng vật sau khi dừng và hiệu chỉnh pha nền về 0
 u_obj_rec = IFT2Dc(FT2Dc(u1) .* prop_minus_z1);
 phase_rec = angle(u_obj_rec);
 bg_phase = median(phase_rec(:));
-% phase_rec_shifted = angle(exp(1i * (phase_rec - bg_phase)));
-phase_rec_shifted = angle(exp(1i * (phase_rec)));
+phase_rec_shifted = angle(exp(1i * (phase_rec - bg_phase)));
 
-fprintf('Final Intensity Error at Plane 1: %.4e (sau %d iterations)\n', err_I1(end), actual_iter);
+fprintf('Final Relative Intensity Error at Plane 1: %.4e (sau %d iterations)\n', err_I1(end), actual_iter);
 
-% Vẽ đường hội tụ theo thang logarit và đường ngưỡng epsilon
+% Vẽ đường hội tụ theo thang logarit
 figure('Name', 'Convergence Curve (Log Scale)', 'Color', 'w', 'Position', [200, 200, 600, 420]);
 semilogy(1:actual_iter, err_I1, 'Color', '#0072BD', 'LineWidth', 1.6); hold on;
 yline(epsilon, '--', 'Color', '#D95319', 'LineWidth', 1.4);
@@ -148,6 +146,8 @@ ylabel('Relative Intensity Error $\|I_1'''' - I_1\|_F / \|I_1\|_F$');
 legend('Error Curve', sprintf('Threshold $\\epsilon = %.1e$', epsilon), ...
        sprintf('Stop at Iter %d', actual_iter), 'Location', 'northeast');
 title('GS Convergence at Plane 1 (Log Scale)');
+
+
 toc
 
 %% 6. CROSS-SECTION EVALUATION (PHASE & ETCH DEPTH)
