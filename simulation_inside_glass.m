@@ -123,6 +123,28 @@ imagesc(x_um, x_um, img2); axis image xy; colormap(gca, 'gray');
 title('639 nm in Oil - 2D Reconstructed');
 xlabel('x (\mum)'); ylabel('y (\mum)');
 
+
+figure('Name', 'Sample in Glass', 'Color', 'w', 'Position', [120, 120, 950, 720]);
+
+subplot(2,2,1);
+imagesc(x_um, x_um, abs(t_xy(sel, sel))); axis image xy; colormap(gca, 'gray'); colorbar;
+title('Mau goc trong kinh: Bien do |t(x,y)| (z = 0)');
+xlabel('x (\mum)'); ylabel('y (\mum)');
+
+subplot(2,2,2);
+imagesc(x_um, x_um, angle(t_xy(sel, sel))/pi); axis image xy; colormap(gca, 'parula'); colorbar;
+title('Mau goc trong kinh: Pha \angle t(x,y) / \pi (z = 0)');
+xlabel('x (\mum)'); ylabel('y (\mum)');
+
+subplot(2,2,3);
+imagesc(x_um, x_um, abs(U_in_glass1(sel, sel))); axis image xy; colormap(gca, 'gray'); colorbar;
+title(sprintf('Mat day kinh (z = 30 \\mum): |U_{in\\_glass1}| (%.0f nm)', lam1*1e9));
+xlabel('x (\mum)'); ylabel('y (\mum)');
+
+subplot(2,2,4);
+imagesc(x_um, x_um, abs(U_in_glass2(sel, sel))); axis image xy; colormap(gca, 'gray'); colorbar;
+title(sprintf('Mat day kinh (z = 30 \\mum): |U_{in\\_glass2}| (%.1f nm)', lam2*1e9));
+xlabel('x (\mum)'); ylabel('y (\mum)');
 %% ================== HAM CUC BO ==================
 
 % Band-limited ASM co chiet suat moi truong n (khong zero-padding: cua so = Lx x Ly)
